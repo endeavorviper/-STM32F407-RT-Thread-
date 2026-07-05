@@ -1,0 +1,4 @@
+interface:
+  display_name: "STM32F407 RT-Thread Gesture HID"
+  short_description: "Build RT-Thread NanoEdge AI wireless gesture mouse firmware"
+  default_prompt: "Use $stm32f407-rtthread-gesture-hid to design or modify the STM32F407 RT-Thread wireless gesture mouse firmware."
