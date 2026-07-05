@@ -1,0 +1,87 @@
+# Operating system files
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Editor and local workspace metadata
+.vscode/
+.idea/
+*.code-workspace
+
+# Codex / assistant local state
+.agents/
+.claude/
+.skill-build/
+.codex-session.md
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ESP-IDF generated files
+**/build/
+**/build.*-cache-*/
+**/managed_components/
+sdkconfig.old
+*.bin
+*.elf
+*.map
+
+# CMake / Ninja
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+build.ninja
+*.ninja
+
+# GCC / embedded build artifacts
+*.o
+*.obj
+*.d
+*.a
+*.lib
+*.lst
+*.su
+*.srec
+*.hex
+*.axf
+*.out
+
+# Keil MDK generated files
+Listings/
+Objects/
+Output/
+Debug/
+Release/
+*.uvguix.*
+*.uvoptx.bak
+*.uvprojx.bak
+*.dep
+*.crf
+*.htm
+*.lnp
+*.iex
+
+# RT-Thread Studio / Eclipse generated metadata
+.metadata/
+.settings/
+.recommenders/
+
+# Generated archives
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+
