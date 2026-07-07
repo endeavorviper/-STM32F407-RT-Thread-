@@ -7,6 +7,7 @@
  */
 
 #include <assert.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -61,6 +62,24 @@ static int16_t clamp_i16(int32_t value)
     return (int16_t)value;
 }
 
+/* NaN, Infinity, and out-of-range values are unsafe for float-to-int casts. */
+static int32_t safe_float_to_i32(float f)
+{
+    if (!isfinite(f)) {
+        return 0;
+    }
+
+    if ((double)f >= 2147483647.0) {
+        return INT32_MAX;
+    }
+
+    if ((double)f <= -2147483648.0) {
+        return INT32_MIN;
+    }
+
+    return (int32_t)f;
+}
+
 static void fill_imu_fields(mouse_packet_t *packet)
 {
     glove_imu_sample_t imu;
@@ -76,12 +95,12 @@ static void fill_imu_fields(mouse_packet_t *packet)
         return;
     }
 
-    packet->accel_mg[0] = clamp_i16((int32_t)(imu.ax_g * 1000.0f));
-    packet->accel_mg[1] = clamp_i16((int32_t)(imu.ay_g * 1000.0f));
-    packet->accel_mg[2] = clamp_i16((int32_t)(imu.az_g * 1000.0f));
-    packet->gyro_dps10[0] = clamp_i16((int32_t)(imu.gx_dps * 10.0f));
-    packet->gyro_dps10[1] = clamp_i16((int32_t)(imu.gy_dps * 10.0f));
-    packet->gyro_dps10[2] = clamp_i16((int32_t)(imu.gz_dps * 10.0f));
+    packet->accel_mg[0] = clamp_i16(safe_float_to_i32(imu.ax_g * 1000.0f));
+    packet->accel_mg[1] = clamp_i16(safe_float_to_i32(imu.ay_g * 1000.0f));
+    packet->accel_mg[2] = clamp_i16(safe_float_to_i32(imu.az_g * 1000.0f));
+    packet->gyro_dps10[0] = clamp_i16(safe_float_to_i32(imu.gx_dps * 10.0f));
+    packet->gyro_dps10[1] = clamp_i16(safe_float_to_i32(imu.gy_dps * 10.0f));
+    packet->gyro_dps10[2] = clamp_i16(safe_float_to_i32(imu.gz_dps * 10.0f));
 }
 
 static const ble_uuid128_t mouse_svc_uuid =
@@ -255,17 +274,17 @@ static void notify_task(void *param)
         fill_imu_fields(&packet);
 
         ret = pressure_sensor_read_all(&pressures);
+        packet.seq = tx_seq++;
         if (ret == ESP_OK) {
-            packet.seq = tx_seq++;
             for (uint8_t i = 0; i < MOUSE_PACKET_CHANNELS; i++) {
                 packet.pressure_mv[i] = (uint16_t)pressures.channel[i].mv;
             }
             packet.pressed_mask = pressures.pressed_mask;
         } else {
-            packet.seq = tx_seq++;
             ESP_LOGW(TAG, "pressure read failed: %s, sending empty packet",
                      esp_err_to_name(ret));
         }
+
         mouse_packet_encode(&packet, last_packet);
 
         struct os_mbuf *om = ble_hs_mbuf_from_flat(last_packet, sizeof(last_packet));

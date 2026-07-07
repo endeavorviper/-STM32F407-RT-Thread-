@@ -1,0 +1,31 @@
+{
+  "created_at": "2026-07-07T10:26:39",
+  "raw_dir": "C:\\Users\\li\\Desktop\\mouse\\data\\raw",
+  "window_size": 12,
+  "stride": 4,
+  "scale": "physical",
+  "layout": "sample_major",
+  "features_per_window": 72,
+  "windows_total": 500,
+  "label_counts": {
+    "idle_horizontal": 148,
+    "idle_vertical": 148,
+    "move_horizontal": 80,
+    "move_vertical": 80,
+    "transition_h2v": 26,
+    "transition_v2h": 18
+  },
+  "source_file_counts": {
+    "20260707_100826_idle_horizontal.csv": 148,
+    "20260707_101019_move_horizontal.csv": 80,
+    "20260707_101504_idle_vertical.csv": 148,
+    "20260707_101637_move_vertical.csv": 80,
+    "20260707_101955_transition_h2v.csv": 26,
+    "20260707_102201_transition_v2h.csv": 18
+  },
+  "reject_counts": {
+    "transition_single_status": 36
+  },
+  "nanoedge_csv": "C:\\Users\\li\\Desktop\\mouse\\data\\processed\\nanoedge_windows_w12_s4_physical_sample_major.csv",
+  "debug_csv": "C:\\Users\\li\\Desktop\\mouse\\data\\processed\\nanoedge_windows_w12_s4_physical_sample_major_debug.csv"
+}

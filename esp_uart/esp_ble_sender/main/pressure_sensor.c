@@ -114,7 +114,7 @@ static esp_err_t pressure_sensor_read_channel(uint8_t index, pressure_sample_t *
             return ret;
         }
     } else {
-        mv = raw * 3300 / 4095;
+        mv = (raw * 3300 + 2047) / 4095;
     }
 
     if (!s_pressed[index] && mv >= PRESSURE_DEFAULT_PRESS_MV) {
