@@ -850,3 +850,42 @@
   - `mingw32-make -C Debug all` passed.
   - Output binary: `D:\RT-ThreadStudio\workspace\mouse\Debug\rtthread.bin`.
   - Warnings remain for unused dynamic-gravity/general plane helpers; they are not used in this test build.
+
+### Phase 20 two-mode gyro air-mouse baseline and NanoEdge dataset
+- Status: hardware_test_passed, dataset_committed
+- Date: 2026-07-07
+- Final tested cursor interaction for this stage:
+  - Horizontal wrist posture maps gyro motion to screen left/right.
+  - Vertical wrist posture maps the same gyro-based motion path to screen up/down.
+  - Little/index pressure roles and default IMU enable behavior were tested on hardware.
+- ESP receiver updates:
+  - Added status summary output for packet count, IMU state estimate, latest IMU values, and pressure values.
+  - Added USART1 RX text bridge so STM32 `rt_kprintf` logs appear in ESP monitor with `stm32:` prefix.
+  - Disabled continuous CSV printing by default; data capture now uses the host-side recorder script.
+- Data collection:
+  - Recorded IMU-only labels: `idle_horizontal`, `move_horizontal`, `idle_vertical`, `move_vertical`, `transition_h2v`, `transition_v2h`.
+  - Raw files stored under `data/raw/`.
+  - Processed NanoEdge import files stored under `data/processed/nanoedge_import_w16_s4_physical_sample_major/`.
+  - Window baseline: 16 samples, stride 4, sample-major order, six axes.
+- Tools added:
+  - `tools/record_receiver_csv.py`
+  - `tools/prepare_nanoedge_windows.py`
+- STM32 build verification:
+  - Built with ARM GCC 5.4.1.
+  - `make -j20 all` passed from `D:\RT-ThreadStudio\workspace\mouse\Debug`.
+  - Latest local output binary: `D:\RT-ThreadStudio\workspace\mouse\Debug\rtthread.bin`.
+
+### Phase 21 GitHub documentation and source snapshot sync
+- Status: pushed_to_github
+- Date: 2026-07-07
+- GitHub sync includes:
+  - ESP sender/receiver firmware updates.
+  - IMU dataset manifest, raw CSV files, processed windows, and NanoEdge import files.
+  - Capture and window-preparation scripts.
+  - NanoEdge supplementary report document.
+  - `stm32_rtthread_app/` lightweight application-layer snapshot from the RT-Thread Studio workspace.
+- Documentation updated:
+  - `README.md`
+  - `protocol.md`
+  - `nanoedge_plan.md`
+  - `progress.md`

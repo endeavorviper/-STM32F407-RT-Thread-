@@ -58,6 +58,23 @@ Current pressure sender:
 - Release threshold default: 500 mV.
 - STM32 owns all mouse function mapping.
 
+Current receiver diagnostics:
+
+- Validates each 24-byte BLE notification before forwarding it to STM32.
+- Tracks `rx`, `bad`, `imu_status`, latest sequence, IMU values, and pressure values.
+- Prints a compact status summary about every 2 seconds.
+- Reads STM32 USART1 TX on ESP32-C3 `GPIO1/RX` and forwards text logs into ESP monitor.
+- Default CSV capture printing is disabled in firmware; use `tools/record_receiver_csv.py` when collecting datasets.
+
+Example monitor lines:
+
+```text
+I (...) ble_receiver: imu_status=horizontal
+I (...) ble_receiver: status rx=120 bad=0 imu=horizontal seq=42 acc=...
+I (...) uart_bridge: stm32: imu_mouse state=horizontal
+I (...) uart_bridge: stm32: imu_mouse neai_observe class=move_horizontal conf=997 current_mode=horizontal
+```
+
 Single-sensor function test mode:
 
 - Only one pressure sensor is currently available.
@@ -176,8 +193,8 @@ STM32 processing direction:
 UART bytes
 -> packet parser
 -> sensor calibration/window
--> NanoEdge AI classification
--> gesture FSM with voting/cooldown
+-> NanoEdge AI classification/logging
+-> gesture FSM with stability thresholds and cooldowns
 -> USB HID mouse report
 ```
 
@@ -211,3 +228,29 @@ RT-Thread optimization points used in the relay firmware:
 NanoEdge should live on the STM32 relay side, not in the two ESP BLE bridge
 programs. The ESP sender/receiver should stay responsible for transport and
 simple validation until the sensor protocol is stable.
+
+## IMU Dataset Export
+
+The first IMU-only dataset is stored under:
+
+```text
+data/raw/
+data/processed/
+```
+
+The NanoEdge Studio import folder is:
+
+```text
+data/processed/nanoedge_import_w16_s4_physical_sample_major/
+```
+
+Import shape:
+
+```text
+window length: 16 samples
+stride: 4 samples
+axis count: 6
+line width: 96 numeric columns
+order: ax, ay, az, gx, gy, gz repeated sample by sample
+scale: accel_mg / 1000.0, gyro_dps10 / 10.0
+```

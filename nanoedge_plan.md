@@ -1,6 +1,6 @@
 # NanoEdge AI Integration Plan
 
-## Current Decision
+## Current Status
 
 NanoEdge AI will run on the STM32F407 relay side, not on either ESP32-C3.
 
@@ -16,23 +16,27 @@ STM32F407 + RT-Thread should be responsible for:
 - packet parsing
 - pressure/IMU window buffering
 - NanoEdge inference
-- gesture state machine
+- gesture state machine and confidence/voting policy
 - USB HID mouse output
 
-## Why Not Train Yet
+Current implemented artifacts:
 
-Current hardware is not complete:
+- IMU-only raw dataset collected on 2026-07-07.
+- Windowed NanoEdge Studio import files generated with 16 samples, stride 4.
+- NanoEdge Studio classifier exported for Cortex-M4 hard-float.
+- STM32 application source snapshot added under `stm32_rtthread_app/`.
+- ESP receiver can show STM32 text logs in `idf.py monitor`.
 
-- Only one pressure sensor is available.
-- The planned BMI270 IMU has not been validated on the glove yet.
-- Four-finger pressure values are not available.
+Current STM32 log example:
 
-Training now would produce a model for the wrong sensor layout. The correct
-next step is to define the data format and collection workflow first.
+```text
+imu_mouse neai_init=0 len=16 axes=6 classes=6
+imu_mouse neai_observe class=move_horizontal conf=997 current_mode=horizontal
+```
 
 ## Sensor Inputs
 
-First formal NanoEdge input window should use these channels:
+The current IMU-only experiment uses these channels:
 
 ```text
 0  accel_x
@@ -41,96 +45,89 @@ First formal NanoEdge input window should use these channels:
 3  gyro_x
 4  gyro_y
 5  gyro_z
-6  pressure_index
-7  pressure_middle
-8  pressure_ring
-9  pressure_little
 ```
 
-Pressure values should be normalized before training and inference:
+Current scaling:
+
+```text
+accel_g = accel_mg / 1000.0
+gyro_dps = gyro_dps10 / 10.0
+```
+
+Later pressure-aware experiments can append:
 
 ```text
 pressure_norm = clamp(pressure_mv, 0, 3300) / 3300.0
-```
-
-IMU values should use the same units in data collection and firmware:
-
-```text
-accel: g
-gyro: dps
-```
-
-Current live BLE/UART packet carries fixed-point IMU values:
-
-```text
-acc_g = accel_mg / 1000.0
-gyro_dps = gyro_dps10 / 10.0
 ```
 
 Keep this conversion identical in CSV collection, replay, and STM32 inference.
 
 ## Sampling Plan
 
-Recommended first version:
+Current collected data is about 20 Hz because the live BLE notification period is 50 ms.
+
+Current NanoEdge import baseline:
 
 ```text
-sample rate: 50 Hz
-window length: 32 samples
-window duration: 640 ms
-window step: 8 to 16 samples
+sample rate: about 20 Hz
+window length: 16 samples
+window duration: about 0.8 s
+window step: 4 samples
+classification step: about 0.2 s
+channels: 6
+features per signal line: 96
 ```
 
 Why:
 
-- 50 Hz is enough for hand gesture classification.
-- 32 samples keeps RAM and inference cost reasonable on STM32F407.
-- 640 ms captures short click/gesture intent without feeling too slow.
+- 16 samples keeps transition windows usable with the current short transition recordings.
+- Stride 4 gives readable logs without flooding the serial bridge.
+- The exported classifier is small enough for the STM32F407 build.
 
 Memory estimate for one float window:
 
 ```text
-10 channels * 32 samples * 4 bytes = 1280 bytes
+6 channels * 16 samples * 4 bytes = 384 bytes
 ```
 
 This is acceptable for STM32F407.
 
-## First Gesture Classes
-
-Do not start with too many classes. First training set should include:
+## Current Classes
 
 ```text
-0 idle
-1 invalid_noise
-2 left_click_intent
-3 right_click_intent
-4 drag_hold_intent
-5 wheel_mode_or_scroll
+transition_v2h
+transition_h2v
+move_vertical
+move_horizontal
+idle_vertical
+idle_horizontal
 ```
 
-Important:
+Raw and processed data:
 
-- `idle` and `invalid_noise` are required so the model is not forced to emit
-  mouse actions for every window.
-- Direct pressure threshold logic should still handle final click safety.
-- NanoEdge should suggest an intent; the gesture FSM should decide the final HID action.
+```text
+data/raw/
+data/processed/
+data/processed/nanoedge_import_w16_s4_physical_sample_major/
+```
 
 ## Data Collection Format
 
 Use CSV first. One row per sample:
 
 ```text
-timestamp_ms,seq,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,p0_mv,p1_mv,p2_mv,p3_mv,label
+session,label,trial,host_time_iso,host_time_ms,source_t_ms,seq,ax,ay,az,gx,gy,gz,imu_status
 ```
 
-Example label values:
+Current labels:
 
 ```text
-idle
-invalid_noise
-left_click_intent
-right_click_intent
-drag_hold_intent
-wheel_mode
+idle_horizontal
+move_horizontal
+idle_vertical
+move_vertical
+transition_h2v
+transition_v2h
 ```
 
 Keep the channel order exactly the same during:
@@ -141,16 +138,27 @@ Keep the channel order exactly the same during:
 
 ## Data Collection Workflow
 
-1. Flash ESP sender firmware that prints or transmits sensor samples.
-2. Keep the receiver/STM32 link running.
-3. Capture CSV logs for each label.
-4. Collect at least 1 to 2 minutes per class for the first experiment.
-5. Include multiple people if possible.
-6. Include weak/strong presses and natural mistakes.
-7. Train in NanoEdge Studio with the exact channel order.
-8. Export the C library for Cortex-M4 hard-float settings.
-9. Integrate the library into STM32 RT-Thread.
-10. Replay recorded CSV data before testing live gestures.
+Current script flow:
+
+```powershell
+python tools\record_receiver_csv.py --label move_horizontal --port COMx
+python tools\prepare_nanoedge_windows.py --window-size 16 --stride 4
+```
+
+NanoEdge Studio import:
+
+```text
+data/processed/nanoedge_import_w16_s4_physical_sample_major/
+```
+
+Each class is imported as a separate numeric-only CSV file.
+
+Next collection improvement:
+
+- add longer idle sessions
+- add more users and wrist strap tightness variation
+- repeat horizontal/vertical movement at slow, normal, and fast speeds
+- capture more transition attempts from both directions
 
 ## STM32 RT-Thread Integration Point
 
@@ -170,7 +178,8 @@ uart_rx thread
 hid_out or future ai_infer thread
   -> sensor window update
   -> NanoEdge classification
-  -> gesture FSM voting/cooldown
+  -> confidence/stability observation
+  -> gesture FSM voting/cooldown policy
   -> USB HID output
 ```
 
@@ -184,11 +193,10 @@ hid_out thread, priority 10
 mouse_mon thread, priority 24
 ```
 
-For now, keep NanoEdge out of the firmware until sensor data is stable.
+The current application keeps the classification call inside `pressure_gesture.c`
+and prints a compact log through `rt_kprintf`.
 
 ## Safety Rules
-
-Never map one NanoEdge classification directly to a click.
 
 Use:
 
